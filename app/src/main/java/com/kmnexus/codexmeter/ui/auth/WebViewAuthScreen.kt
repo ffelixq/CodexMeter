@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -90,6 +91,12 @@ sealed interface WebViewAuthConfig {
         val appendStateToCode: Boolean = false,
         val manualPasteEnabled: Boolean = false,
         val tipResId: Int? = null,
+        /**
+         * Skip the in-app WebView and run sign-in in the user's real browser (Chrome Custom Tab),
+         * then paste the code back. The in-app WebView has no access to passkeys stored in Chrome
+         * / Google Password Manager, so Google sign-in with a passkey fails there.
+         */
+        val browserFirst: Boolean = false,
     ) : WebViewAuthConfig
 
     data class OAuthLoopback(
@@ -419,6 +426,19 @@ private fun OAuthInterceptBody(
         }
     }
 
+    if (config.browserFirst) {
+        BrowserFirstOAuthBody(
+            config = config,
+            isVerifying = isVerifying,
+            errorMessage = errorMessage,
+            onCredential = onCredential,
+            onFailure = onFailure,
+            openAuthorizationPage = { openAuthorizationPage() },
+            modifier = modifier,
+        )
+        return
+    }
+
     Column(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
@@ -478,6 +498,73 @@ private fun OAuthInterceptBody(
                 ) { Text(stringResource(R.string.auth_submit_code)) }
             }
         }
+    }
+}
+
+@Composable
+private fun BrowserFirstOAuthBody(
+    config: WebViewAuthConfig.OAuthIntercept,
+    isVerifying: Boolean,
+    errorMessage: String?,
+    onCredential: (String, String?) -> Unit,
+    onFailure: (AuthFlowFailure) -> Unit,
+    openAuthorizationPage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var manualCode by remember { mutableStateOf("") }
+    var launched by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(config.authorizationUrl) {
+        if (!launched) {
+            launched = true
+            openAuthorizationPage()
+        }
+    }
+
+    fun submitCode() {
+        val credential = parseManualAuthCode(manualCode, config.expectedState)
+        if (credential == null) {
+            onFailure(AuthFlowFailure.ManualCodeInvalid)
+        } else {
+            onCredential(credential, config.redirectUriPrefix)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = CodexMeterSpacing.xl, vertical = CodexMeterSpacing.lg),
+        ) {
+            Text(
+                text = stringResource(R.string.auth_browser_first_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.auth_browser_first_steps),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = CodexMeterSpacing.sm),
+            )
+            TextButton(
+                onClick = openAuthorizationPage,
+                modifier = Modifier.padding(top = CodexMeterSpacing.sm),
+            ) { Text(stringResource(R.string.auth_browser_first_open)) }
+            OutlinedTextField(
+                value = manualCode,
+                onValueChange = { manualCode = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.auth_browser_first_code_label)) },
+                modifier = Modifier.fillMaxWidth().padding(top = CodexMeterSpacing.sm),
+            )
+            TextButton(
+                onClick = { submitCode() },
+                enabled = manualCode.isNotBlank() && !isVerifying,
+                modifier = Modifier.padding(top = CodexMeterSpacing.xs),
+            ) { Text(stringResource(R.string.auth_submit_code)) }
+            errorMessage?.let { ErrorLine(it) }
+        }
+        if (isVerifying) VerifyingOverlay()
     }
 }
 

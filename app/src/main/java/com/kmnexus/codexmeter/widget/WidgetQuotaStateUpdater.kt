@@ -38,6 +38,9 @@ class WidgetQuotaStateUpdater(
             }
         }
         widget.updateAll(appContext)
+        (widgetQuotaStateLoader as? DualUsageWidgetStateLoader)?.let { loader ->
+            runCatching { DualUsageWidget.refreshAll(appContext, loader) }
+        }
     }
 }
 

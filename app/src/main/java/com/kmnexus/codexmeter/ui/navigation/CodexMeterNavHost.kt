@@ -453,7 +453,8 @@ fun CodexMeterNavHost(
                                             expectedState = state,
                                             appendStateToCode = true,
                                             manualPasteEnabled = true,
-                                            tipResId = R.string.auth_tip_claude,
+                                            tipResId = null,
+                                            browserFirst = true,
                                         )
                                     }
                                     "antigravity" -> {

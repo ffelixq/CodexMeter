@@ -10,10 +10,19 @@ import com.kmnexus.codexmeter.domain.currency.CurrencyPreferences
 import com.kmnexus.codexmeter.domain.currency.ExchangeRates
 import com.kmnexus.codexmeter.domain.currency.withConvertedBalance
 import com.kmnexus.codexmeter.domain.model.AccountStatus
+import com.kmnexus.codexmeter.domain.model.ProviderAccount
+import com.kmnexus.codexmeter.domain.model.ProviderId
 import com.kmnexus.codexmeter.domain.model.QuotaWindowId
 import com.kmnexus.codexmeter.domain.quota.CurrentQuotaStateFactory
+import com.kmnexus.codexmeter.domain.quota.QuotaWindow
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferences
+import com.kmnexus.codexmeter.providers.ProviderRegistry
+import com.kmnexus.codexmeter.widget.DualUsageBar
+import com.kmnexus.codexmeter.widget.DualUsageRow
+import com.kmnexus.codexmeter.widget.DualUsageRowStatus
+import com.kmnexus.codexmeter.widget.DualUsageWidgetState
+import com.kmnexus.codexmeter.widget.DualUsageWidgetStateLoader
 import com.kmnexus.codexmeter.widget.WidgetQuotaConfiguration
 import com.kmnexus.codexmeter.widget.WidgetQuotaState
 import com.kmnexus.codexmeter.widget.WidgetQuotaStateFactory
@@ -30,7 +39,7 @@ internal class WidgetQuotaStateRepository(
     private val currencyPreferenceReader: CurrencyPreferenceReader = DefaultWidgetCurrencyPreferenceReader,
     private val exchangeRateReader: ExchangeRateReader = DefaultWidgetExchangeRateReader,
     private val clock: Clock,
-) : WidgetQuotaStateLoader {
+) : WidgetQuotaStateLoader, DualUsageWidgetStateLoader {
     override suspend fun loadWidgetQuotaState(configuration: WidgetQuotaConfiguration): WidgetQuotaState {
         val providerId = configuration.providerId?.takeIf { it.isNotBlank() }
         val localAccountId = configuration.localAccountId?.takeIf { it.isNotBlank() }
@@ -78,6 +87,55 @@ internal class WidgetQuotaStateRepository(
         )
     }
 
+    override suspend fun loadDualUsageWidgetState(): DualUsageWidgetState {
+        val accounts = providerAccountDao.listAll()
+            .map { it.toDomain() }
+            .filter { it.status == AccountStatus.Active || it.status == AccountStatus.NeedsReauth }
+        return DualUsageWidgetState(
+            codex = dualUsageRow(accounts, ProviderRegistry.CODEX, CODEX_FIVE_HOUR_ID, CODEX_WEEKLY_ID),
+            claude = dualUsageRow(accounts, ProviderRegistry.CLAUDE, CLAUDE_FIVE_HOUR_ID, CLAUDE_WEEKLY_ID),
+        )
+    }
+
+    private suspend fun dualUsageRow(
+        accounts: List<ProviderAccount>,
+        providerId: ProviderId,
+        fiveHourWindowId: String,
+        weeklyWindowId: String,
+    ): DualUsageRow {
+        val account = accounts
+            .filter { it.providerId == providerId }
+            .minByOrNull { if (it.status == AccountStatus.Active) 0 else 1 }
+            ?: return DualUsageRow(DualUsageRowStatus.NotConnected)
+        val snapshot = quotaSnapshotDao.getLatestForAccount(
+            providerId = account.providerId.value,
+            localAccountId = account.localAccountId.value,
+        )?.toDomain()
+        val windows = snapshot?.windows.orEmpty()
+        val fiveHour = windows.firstOrNull { it.windowId.value == fiveHourWindowId }?.toDualUsageBar(FIVE_HOUR_SECONDS)
+        val weekly = windows.firstOrNull { it.windowId.value == weeklyWindowId }?.toDualUsageBar(WEEK_SECONDS)
+        val status = when {
+            account.status == AccountStatus.NeedsReauth -> DualUsageRowStatus.NeedsLogin
+            fiveHour == null && weekly == null -> DualUsageRowStatus.NoData
+            else -> DualUsageRowStatus.Ok
+        }
+        return DualUsageRow(
+            status = status,
+            fiveHour = fiveHour,
+            weekly = weekly,
+            fetchedAtEpochSeconds = snapshot?.fetchedAt?.epochSecond,
+        )
+    }
+
+    private fun QuotaWindow.toDualUsageBar(defaultWindowSeconds: Long): DualUsageBar? {
+        val used = usedPercent ?: return null
+        return DualUsageBar(
+            usedPercent = used,
+            resetAtEpochSeconds = resetAt?.epochSecond,
+            windowSeconds = limitWindowSeconds?.toLong()?.takeIf { it > 0 } ?: defaultWindowSeconds,
+        )
+    }
+
     private suspend fun hasSelectableAccount(): Boolean =
         providerAccountDao.listAll().any { it.toDomain().status != AccountStatus.Deleted }
 }
@@ -95,3 +153,10 @@ private object DefaultWidgetExchangeRateReader : ExchangeRateReader {
 }
 
 private val DEFAULT_WIDGET_PRIMARY_WINDOW_ID = QuotaWindowId("five_hour")
+
+private const val CODEX_FIVE_HOUR_ID = "five_hour"
+private const val CODEX_WEEKLY_ID = "weekly"
+private const val CLAUDE_FIVE_HOUR_ID = "claude_5h_window"
+private const val CLAUDE_WEEKLY_ID = "claude_7d_window"
+private const val FIVE_HOUR_SECONDS = 5L * 60 * 60
+private const val WEEK_SECONDS = 7L * 24 * 60 * 60

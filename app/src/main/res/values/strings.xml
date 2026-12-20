@@ -396,4 +396,23 @@
     <string name="notification_channel_app_updates_description">Alerts when a newer version is available</string>
     <string name="notification_app_update_title">Update available</string>
     <string name="notification_app_update_body_format">Version %1$s is available. Tap to view.</string>
+    <string name="auth_browser_first_title">Sign in with your browser</string>
+    <string name="auth_browser_first_steps">1. Sign in on the Claude page that opened in Chrome (passkeys work there).\n2. Tap Authorize.\n3. Copy the code shown on the next page and paste it below.</string>
+    <string name="auth_browser_first_open">Open Claude sign-in again</string>
+    <string name="auth_browser_first_code_label">Authorization code</string>
+    <string name="dual_widget_description">Codex and Claude usage with pace markers</string>
+    <string name="dual_widget_title">AI usage</string>
+    <string name="dual_widget_codex">Codex</string>
+    <string name="dual_widget_claude">Claude</string>
+    <string name="dual_widget_5h">5h</string>
+    <string name="dual_widget_week">Week</string>
+    <string name="dual_widget_left_format">%1$d%% left</string>
+    <string name="dual_widget_reset_format">resets in %1$s</string>
+    <string name="dual_widget_pace_ahead_format">%1$d%% under pace</string>
+    <string name="dual_widget_pace_behind_format">%1$d%% spare</string>
+    <string name="dual_widget_pace_on">on pace</string>
+    <string name="dual_widget_not_connected">Not connected · tap to add</string>
+    <string name="dual_widget_no_data">No data yet</string>
+    <string name="dual_widget_needs_login">Sign in again</string>
+    <string name="dual_widget_updated_format">Updated %1$s</string>
 </resources>

@@ -146,6 +146,9 @@ class CodexMeterApp :
     val widgetQuotaStateLoader: WidgetQuotaStateLoader
         get() = appContainer.widgetQuotaStateLoader
 
+    val dualUsageWidgetStateLoader: com.kmnexus.codexmeter.widget.DualUsageWidgetStateLoader?
+        get() = appContainer.widgetQuotaStateLoader as? com.kmnexus.codexmeter.widget.DualUsageWidgetStateLoader
+
     val apiKeyLoginUseCase: SessionLoginUseCase
         get() = appContainer.apiKeyLoginUseCase
 

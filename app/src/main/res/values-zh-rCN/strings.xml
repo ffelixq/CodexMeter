@@ -396,4 +396,23 @@
     <string name="notification_channel_app_updates_description">有新版本时提醒</string>
     <string name="notification_app_update_title">发现新版本</string>
     <string name="notification_app_update_body_format">新版本 %1$s 可用，点按查看。</string>
+    <string name="auth_browser_first_title">使用浏览器登录</string>
+    <string name="auth_browser_first_steps">1. 在 Chrome 打开的 Claude 页面登录（可使用通行密钥）。\n2. 点按 Authorize。\n3. 复制下一页显示的授权码并粘贴到下方。</string>
+    <string name="auth_browser_first_open">重新打开 Claude 登录</string>
+    <string name="auth_browser_first_code_label">授权码</string>
+    <string name="dual_widget_description">Codex 与 Claude 用量及节奏标记</string>
+    <string name="dual_widget_title">AI 用量</string>
+    <string name="dual_widget_codex">Codex</string>
+    <string name="dual_widget_claude">Claude</string>
+    <string name="dual_widget_5h">5 小时</string>
+    <string name="dual_widget_week">本周</string>
+    <string name="dual_widget_left_format">剩余 %1$d%%</string>
+    <string name="dual_widget_reset_format">%1$s 后重置</string>
+    <string name="dual_widget_pace_ahead_format">低于节奏 %1$d%%</string>
+    <string name="dual_widget_pace_behind_format">余量 %1$d%%</string>
+    <string name="dual_widget_pace_on">节奏正常</string>
+    <string name="dual_widget_not_connected">未连接 · 点按添加</string>
+    <string name="dual_widget_no_data">暂无数据</string>
+    <string name="dual_widget_needs_login">需要重新登录</string>
+    <string name="dual_widget_updated_format">更新于 %1$s</string>
 </resources>
