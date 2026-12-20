@@ -168,12 +168,15 @@ internal data class DualUsageLayout(
     val barWidth: Float,
     val showCaptions: Boolean,
     val showUpdated: Boolean,
+    /** Numbers style is shorter than two bar rows, so its captions fit sooner. */
+    val showNumberCaptions: Boolean = showCaptions,
 ) {
     companion object {
         const val REFRESH_WIDTH = 28f
         const val SECTION_GAP = 8f
         private const val HEADER_HEIGHT = 18f
         private const val CAPTION_HEIGHT = 12f
+        private const val NUMBER_ROW_HEIGHT = 30f
         private val ROW_HEIGHT = DualUsageBarRenderer.totalHeightDp + 4f
 
         fun from(size: DpSize, sectionCount: Int): DualUsageLayout {
@@ -204,6 +207,8 @@ internal data class DualUsageLayout(
                     barWidth = (columnW - lead).coerceAtLeast(MIN_BAR),
                     showCaptions = contentH >= fullWithCaptions,
                     showUpdated = columnW >= 210f,
+                    showNumberCaptions = contentH >= stackedSections * (HEADER_HEIGHT + NUMBER_ROW_HEIGHT + CAPTION_HEIGHT) +
+                        (stackedSections - 1) * SECTION_GAP,
                 )
             } else {
                 // Two providers: icon in front of each 5h bar. One provider: "5h" / "7d" labels.
@@ -333,7 +338,7 @@ private fun CompactContent(
                             text = if (refreshing) {
                                 context.getString(R.string.dual_widget_refreshing)
                             } else {
-                                compactCaption(context, limits, labelByIcon, now)
+                                compactCaption(context, limits, labelByIcon, now, withNames = layout.barWidth >= NAMED_CAPTION_MIN_BAR)
                             },
                             modifier = GlanceModifier.padding(top = 3.dp),
                             style = TextStyle(color = DualMutedProvider, fontSize = 9.sp),
@@ -363,10 +368,21 @@ private fun CompactContent(
     }
 }
 
+/** Narrow widgets drop the names from the caption: "1.8× pace · on pace" (same order as the bars). */
+private const val NAMED_CAPTION_MIN_BAR = 170f
+
 /** "Codex 1.8× pace · Claude on pace", or for one provider "5h 1.8× pace · 7d on pace". */
-private fun compactCaption(context: Context, limits: List<Limit>, labelByIcon: Boolean, now: Instant): String =
+private fun compactCaption(
+    context: Context,
+    limits: List<Limit>,
+    labelByIcon: Boolean,
+    now: Instant,
+    withNames: Boolean,
+): String =
     limits.joinToString(" · ") { limit ->
-        val name = if (labelByIcon) {
+        val name = if (!withNames) {
+            ""
+        } else if (labelByIcon) {
             context.getString(limit.provider.nameRes)
         } else {
             context.getString(if (limit.isWeekly) R.string.dual_widget_week_short else R.string.dual_widget_5h)
@@ -498,7 +514,7 @@ private fun FullSection(
                                 limit = limit,
                                 labelByIcon = false,
                                 now = now,
-                                showCaption = layout.showCaptions,
+                                showCaption = layout.showNumberCaptions,
                                 modifier = GlanceModifier.defaultWeight(),
                             )
                         }

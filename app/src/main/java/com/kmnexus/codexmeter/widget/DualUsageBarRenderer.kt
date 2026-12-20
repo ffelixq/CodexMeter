@@ -25,6 +25,7 @@ internal object DualUsageBarRenderer {
     private const val TICK_WIDTH_DP = 2f
     private const val TEXT_SP = 9f
     private const val TEXT_PAD_DP = 5f
+    private const val TICK_CLEARANCE_DP = 2f
     private const val MAX_WIDTH_PX = 1600
 
     val totalHeightDp: Float = BAR_HEIGHT_DP + TICK_OVERHANG_DP * 2
@@ -63,7 +64,8 @@ internal object DualUsageBarRenderer {
             canvas.drawRoundRect(RectF(0f, barTop, max(fillWidth, radius * 2), barBottom), radius, radius, paint)
         }
 
-        // "62%" inside the fill if it fits, otherwise right after it on the track
+        // "62%": try spots in order and take the first that fits and stays clear of the pace line:
+        // end of the fill, start of the fill, just after the fill, just after the pace line.
         if (showPercentText) {
             val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, metrics)
@@ -72,13 +74,27 @@ internal object DualUsageBarRenderer {
             val label = "$remainingPercent%"
             val textWidth = textPaint.measureText(label)
             val pad = TEXT_PAD_DP * density
-            val baseline = (barTop + barBottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
-            if (fillWidth >= textWidth + pad * 2) {
-                textPaint.color = 0xFFFFFFFF.toInt()
-                canvas.drawText(label, fillWidth - pad - textWidth, baseline, textPaint)
-            } else if (widthPx - fillWidth >= textWidth + pad * 2) {
-                textPaint.color = if (night) 0xE6FFFFFF.toInt() else 0xCC151821.toInt()
-                canvas.drawText(label, fillWidth + pad, baseline, textPaint)
+            val tickX = expectedRemainingPercent?.let { widthPx * it.coerceIn(0, 100) / 100f }
+            val clearance = tickHalf + TICK_CLEARANCE_DP * density
+            val onFill = 0xFFFFFFFF.toInt()
+            val onTrack = if (night) 0xE6FFFFFF.toInt() else 0xCC151821.toInt()
+            data class Spot(val left: Float, val minX: Float, val maxX: Float, val color: Int)
+            val candidates = buildList {
+                add(Spot(fillWidth - pad - textWidth, 0f, fillWidth, onFill))
+                add(Spot(pad, 0f, fillWidth, onFill))
+                add(Spot(fillWidth + pad, fillWidth, widthPx.toFloat(), onTrack))
+                if (tickX != null) add(Spot(tickX + clearance + pad / 2, fillWidth, widthPx.toFloat(), onTrack))
+            }
+            val spot = candidates.firstOrNull { c ->
+                val right = c.left + textWidth
+                val fits = c.left >= c.minX + pad / 2 && right <= c.maxX - pad / 2
+                val clearOfTick = tickX == null || right < tickX - clearance || c.left > tickX + clearance
+                fits && clearOfTick
+            }
+            if (spot != null) {
+                val baseline = (barTop + barBottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+                textPaint.color = spot.color
+                canvas.drawText(label, spot.left, baseline, textPaint)
             }
         }
 

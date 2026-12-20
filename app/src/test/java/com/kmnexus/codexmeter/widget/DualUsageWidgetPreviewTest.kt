@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 @OptIn(ExperimentalGlanceRemoteViewsApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w720dp-h1200dp-xhdpi")
 class DualUsageWidgetPreviewTest {
     private val now: Instant = Instant.parse("2026-12-21T04:00:00Z")
 
@@ -76,7 +76,6 @@ class DualUsageWidgetPreviewTest {
         }
     }
 
-    @Test fun bars_4x1_both() = render("01_bars_4x1_both", 330, 80, both)
     @Test fun bars_4x1_codexOnly() = render("02_bars_4x1_codex_only", 330, 80, codexOnly)
     @Test fun bars_4x2_both() = render("03_bars_4x2_both", 330, 180, both)
     @Test fun bars_4x3_both() = render("04_bars_4x3_both", 330, 270, both)
@@ -85,11 +84,14 @@ class DualUsageWidgetPreviewTest {
     @Test fun bars_2x1_both() = render("07_bars_2x1_both", 150, 70, both)
     @Test fun bars_wide_both() = render("08_bars_wide_foldable", 620, 150, both)
     @Test fun bars_4x1_refreshing() = render("09_bars_4x1_refreshing", 330, 80, both, refreshing = true)
+    @Test fun numbers_4x1_codexOnly() = render("13_numbers_4x1_codex_only", 330, 80, codexOnly, DualUsageStyle.Numbers)
+    @Test fun bars_3x1_both() = render("14_bars_3x1_both", 240, 75, both)
+    @Test fun bars_4x1_both() = render("01_bars_4x1_both", 330, 80, both)
     @Test fun bars_4x1_notConnected() = render("10_bars_4x1_not_connected", 330, 80, DualUsageWidgetState())
 
-    @Config(qualifiers = "+night")
+    @Config(qualifiers = "w720dp-h1200dp-night-xhdpi")
     @Test fun bars_4x2_both_dark() = render("11_bars_4x2_both_dark", 330, 180, both)
 
-    @Config(qualifiers = "+night")
+    @Config(qualifiers = "w720dp-h1200dp-night-xhdpi")
     @Test fun bars_4x1_both_dark() = render("12_bars_4x1_both_dark", 330, 80, both)
 }
