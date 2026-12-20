@@ -415,4 +415,9 @@
     <string name="dual_widget_no_data">No data yet</string>
     <string name="dual_widget_needs_login">Sign in again</string>
     <string name="dual_widget_updated_format">Updated %1$s</string>
+    <string name="settings_refresh_interval_1h">Every hour</string>
+    <string name="settings_refresh_interval_2h">Every 2 hours</string>
+    <string name="settings_refresh_interval_6h">Every 6 hours</string>
+    <string name="dual_widget_refresh">Refresh</string>
+    <string name="dual_widget_refreshing">Refreshing…</string>
 </resources>

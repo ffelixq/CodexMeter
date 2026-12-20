@@ -80,6 +80,9 @@ enum class SettingsPendingDataAction(@get:StringRes val titleResId: Int, @get:St
 enum class SettingsRefreshInterval(val minutes: Int, @get:StringRes val labelResId: Int) {
     Fifteen(15, R.string.settings_refresh_interval_15min),
     Thirty(30, R.string.settings_refresh_interval_30min),
+    OneHour(60, R.string.settings_refresh_interval_1h),
+    TwoHours(120, R.string.settings_refresh_interval_2h),
+    SixHours(360, R.string.settings_refresh_interval_6h),
     Manual(0, R.string.settings_refresh_interval_manual);
 
     companion object {
