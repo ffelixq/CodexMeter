@@ -405,13 +405,9 @@
     <string name="dual_widget_codex">Codex</string>
     <string name="dual_widget_claude">Claude</string>
     <string name="dual_widget_5h">5 小时</string>
-    <string name="dual_widget_week">本周</string>
     <string name="dual_widget_left_format">剩余 %1$d%%</string>
     <string name="dual_widget_reset_format">%1$s 后重置</string>
-    <string name="dual_widget_pace_ahead_format">低于节奏 %1$d%%</string>
-    <string name="dual_widget_pace_behind_format">余量 %1$d%%</string>
     <string name="dual_widget_pace_on">节奏正常</string>
-    <string name="dual_widget_not_connected">未连接 · 点按添加</string>
     <string name="dual_widget_no_data">暂无数据</string>
     <string name="dual_widget_needs_login">需要重新登录</string>
     <string name="dual_widget_updated_format">更新于 %1$s</string>
@@ -420,4 +416,15 @@
     <string name="settings_refresh_interval_6h">每 6 小时</string>
     <string name="dual_widget_refresh">刷新</string>
     <string name="dual_widget_refreshing">正在刷新…</string>
+    <string name="dual_widget_not_connected">在应用中添加 Codex 或 Claude 以查看用量</string>
+    <string name="dual_widget_not_connected_one">未连接 · 点按添加</string>
+    <string name="dual_widget_week_short">7 天</string>
+    <string name="dual_widget_pace_ratio_format">%1$s× 节奏</string>
+    <string name="dual_widget_config_title">小组件样式</string>
+    <string name="dual_widget_style_bars">进度条</string>
+    <string name="dual_widget_style_bars_desc">进度条随用量减少，并用竖线标出应有位置。</string>
+    <string name="dual_widget_style_numbers">数字</string>
+    <string name="dual_widget_style_numbers_desc">大号剩余百分比，Codex 与 Claude 各占一半。</string>
+    <string name="dual_widget_config_save">保存</string>
+    <string name="dual_widget_config_cancel">取消</string>
 </resources>

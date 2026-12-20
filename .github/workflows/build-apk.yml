@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -32,7 +32,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Unit tests for the dual widget
-        run: ./gradlew :app:testDebugUnitTest --tests 'com.kmnexus.codexmeter.widget.DualUsagePaceTest'
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.kmnexus.codexmeter.widget.DualUsagePaceTest' --tests 'com.kmnexus.codexmeter.widget.DualUsageLayoutTest'
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
@@ -42,3 +42,25 @@ jobs:
           name: codexmeter-dual-widget-debug
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
+
+      - name: Render widget previews
+        run: ./gradlew :app:testDebugUnitTest --tests 'com.kmnexus.codexmeter.widget.DualUsageWidgetPreviewTest' -Proborazzi.test.record=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget-previews
+          path: app/build/dual-previews/*.png
+          retention-days: 30
+
+      # Publish previews to a throwaway branch so they can be viewed without downloading artifacts.
+      - name: Publish previews to widget-previews branch
+        run: |
+          set -e
+          mkdir /tmp/previews && cp app/build/dual-previews/*.png /tmp/previews/
+          cd /tmp/previews
+          git init -q -b widget-previews
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          echo "Previews from ${GITHUB_SHA}" > README.md
+          git add -A && git commit -qm "Widget previews for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" widget-previews

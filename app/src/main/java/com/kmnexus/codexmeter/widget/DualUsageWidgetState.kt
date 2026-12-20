@@ -41,6 +41,9 @@ data class DualUsageWidgetState(
     }
 }
 
+/** How the widget draws each limit: drain bars, or big numbers split per provider. */
+enum class DualUsageStyle { Bars, Numbers }
+
 fun interface DualUsageWidgetStateLoader {
     suspend fun loadDualUsageWidgetState(): DualUsageWidgetState
 }
@@ -61,6 +64,12 @@ data class PaceReading(
     val remainingPercent: Int,
     val expectedRemainingPercent: Int?,
     val secondsUntilReset: Long?,
+    /**
+     * How many times faster than even pace you're using this window: quota used so far divided
+     * by the share of the window that has passed. 2.0 = on track to run out halfway through.
+     * Null when there's no reset time or the window has barely started (too noisy to be useful).
+     */
+    val burnRate: Double? = null,
 ) {
     val deltaPercent: Int? = expectedRemainingPercent?.let { remainingPercent - it }
 
@@ -100,8 +109,17 @@ fun DualUsageBar.paceAt(now: Instant): PaceReading {
     }
     val secondsLeft = (resetAt - now.epochSecond).coerceIn(0, windowSeconds)
     val expected = (secondsLeft * 100.0 / windowSeconds).roundToInt().coerceIn(0, 100)
-    return PaceReading(remaining, expected, secondsLeft)
+    val elapsedFraction = 1.0 - secondsLeft.toDouble() / windowSeconds
+    val burnRate = if (elapsedFraction >= MIN_ELAPSED_FOR_BURN_RATE) {
+        (usedPercent.coerceIn(0, 100) / 100.0) / elapsedFraction
+    } else {
+        null
+    }
+    return PaceReading(remaining, expected, secondsLeft, burnRate)
 }
+
+/** Below 3% of the window elapsed, a burn rate swings wildly, so it isn't shown. */
+private const val MIN_ELAPSED_FOR_BURN_RATE = 0.03
 
 /** "45m", "2h 14m", "3d 4h". */
 fun formatResetDuration(seconds: Long): String {

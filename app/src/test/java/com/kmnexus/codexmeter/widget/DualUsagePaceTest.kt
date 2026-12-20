@@ -33,6 +33,22 @@ class DualUsagePaceTest {
     }
 
     @Test
+    fun `burn rate says how many times faster than even pace`() {
+        // 1h into 5h (20% elapsed), 50% used -> 2.5x
+        val fast = DualUsageBar(50, now.epochSecond + 4 * 3600, 5 * 3600).paceAt(now)
+        assertEquals(2.5, fast.burnRate!!, 0.001)
+        // 1h into 5h, 20% used -> exactly on pace
+        val even = DualUsageBar(20, now.epochSecond + 4 * 3600, 5 * 3600).paceAt(now)
+        assertEquals(1.0, even.burnRate!!, 0.001)
+    }
+
+    @Test
+    fun `burn rate is hidden right after a reset`() {
+        val justReset = DualUsageBar(5, now.epochSecond + 5 * 3600 - 60, 5 * 3600).paceAt(now)
+        assertNull(justReset.burnRate)
+    }
+
+    @Test
     fun `missing reset time gives no pace marker`() {
         val reading = DualUsageBar(30, null, 18_000).paceAt(now)
         assertNull(reading.expectedRemainingPercent)

@@ -2,54 +2,64 @@ package com.kmnexus.codexmeter.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DualUsageLayoutTest {
-    private fun layout(w: Int, h: Int) = DualUsageLayout.from(DpSize(w.dp, h.dp))
-
-    private fun DualUsageLayout.columnWidth() = labelWidth + barWidth + percentWidth
+    private fun layout(w: Int, h: Int, sections: Int = 2) = DualUsageLayout.from(DpSize(w.dp, h.dp), sections)
 
     @Test
-    fun `typical 4x2 phone widget stacks sections with captions hidden or shown by height`() {
-        val l = layout(320, 180)
-        assertFalse(l.sideBySide)
-        assertTrue(l.barWidth > 100f)
+    fun `4x1 is compact and still has room for both bars and a caption`() {
+        val l = layout(320, 80)
+        assertEquals(DualUsageMode.Compact, l.mode)
+        assertTrue(l.barWidth > 200f)
+        assertTrue(l.showCaptions)
     }
 
     @Test
-    fun `4x3 widget shows captions`() {
-        assertTrue(layout(320, 260).showCaptions)
+    fun `4x2 shows both providers in full`() {
+        assertEquals(DualUsageMode.Full, layout(320, 180).mode)
     }
 
     @Test
-    fun `one row strip goes side by side and drops captions`() {
-        val l = layout(360, 70)
+    fun `4x3 shows full captions`() {
+        val l = layout(320, 260)
+        assertEquals(DualUsageMode.Full, l.mode)
+        assertTrue(l.showCaptions)
+    }
+
+    @Test
+    fun `one provider gets full layout at a shorter height`() {
+        assertEquals(DualUsageMode.Full, layout(320, 110, sections = 1).mode)
+        assertEquals(DualUsageMode.Compact, layout(320, 110, sections = 2).mode)
+    }
+
+    @Test
+    fun `wide widget puts providers side by side`() {
+        val l = layout(600, 140)
+        assertEquals(DualUsageMode.Full, l.mode)
         assertTrue(l.sideBySide)
+    }
+
+    @Test
+    fun `tiny 2x1 stays compact without captions`() {
+        val l = layout(110, 50)
+        assertEquals(DualUsageMode.Compact, l.mode)
         assertFalse(l.showCaptions)
     }
 
     @Test
-    fun `wide tablet or foldable widget goes side by side`() {
-        assertTrue(layout(600, 200).sideBySide)
-    }
-
-    @Test
-    fun `tiny 2x1 and 3x1 widgets use the text-only mini layout`() {
-        assertTrue(layout(110, 50).mini)
-        assertTrue(layout(250, 70).mini)
-        assertFalse(layout(320, 180).mini)
-    }
-
-    @Test
-    fun `columns never overflow the widget for any common size`() {
-        for (w in 110..900 step 10) for (h in 50..600 step 10) {
-            val l = layout(w, h)
-            if (l.mini) continue
-            val columns = if (l.sideBySide) 2 else 1
-            val used = l.columnWidth() * columns + (if (l.sideBySide) l.gap else 0f) + l.paddingH * 2
-            assertTrue("overflow at ${w}x$h: $used", used <= w + 0.5f)
+    fun `nothing overflows horizontally at any size`() {
+        for (w in 110..900 step 10) for (h in 50..600 step 10) for (n in 1..2) {
+            val l = layout(w, h, n)
+            val used = when (l.mode) {
+                DualUsageMode.Compact -> l.leadWidth + l.barWidth + DualUsageLayout.REFRESH_WIDTH + 4f
+                DualUsageMode.Full -> (l.leadWidth + l.barWidth) * (if (l.sideBySide) 2 else 1) +
+                    (if (l.sideBySide) DualUsageLayout.SECTION_GAP else 0f)
+            } + l.paddingH * 2
+            assertTrue("overflow at ${w}x$h n=$n: $used", used <= w + 0.5f)
         }
     }
 }
