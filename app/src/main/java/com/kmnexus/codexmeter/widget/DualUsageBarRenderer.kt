@@ -84,44 +84,44 @@ internal object DualUsageBarRenderer {
             tickX == null || right < tickX - clearance || left > tickX + clearance
 
         // Reset countdown: right end of the bar, or just left of the pace line if the line is there.
-        var resetLeft = Float.MAX_VALUE
-        if (resetLabel != null) {
-            val w = resetPaint.measureText(resetLabel)
-            val spots = buildList {
-                add(widthPx - pad - w)
-                if (tickX != null) add(tickX - clearance - pad / 2 - w)
-            }
-            val left = spots.firstOrNull { l -> l >= pad && clearOfTick(l, l + w) }
-            if (left != null) {
-                resetLeft = left
-                // White on the coloured fill, dark/light on the empty track.
-                resetPaint.color = if (left + w <= fillWidth) onFill else if (left >= fillWidth) onTrack else onFill
-                if (left < fillWidth && left + w > fillWidth) resetPaint.color = onTrack
-                canvas.drawText(resetLabel, left, baseline, resetPaint)
-            }
+        val resetWidth = resetLabel?.let { resetPaint.measureText(it) }
+        val resetSpot: Float? = resetWidth?.let { w ->
+            listOfNotNull(widthPx - pad - w, tickX?.let { it - clearance - pad / 2 - w })
+                .firstOrNull { l -> l >= pad && clearOfTick(l, l + w) }
         }
 
-        // "62%": try spots in order and take the first that fits, stays clear of the pace line and
-        // the reset countdown: end of the fill, start of the fill, just after the fill, after the line.
-        if (showPercentText) {
-            val label = "$remainingPercent%"
-            val textWidth = textPaint.measureText(label)
-            data class Spot(val left: Float, val minX: Float, val maxX: Float, val color: Int)
+        // "62%": first spot that fits and stays clear of the pace line and the reset countdown:
+        // end of the fill, start of the fill, just after the fill, just after the line.
+        val label = "$remainingPercent%"
+        val textWidth = textPaint.measureText(label)
+        data class Spot(val left: Float, val minX: Float, val maxX: Float, val color: Int)
+        fun percentSpot(limitRight: Float): Spot? {
             val candidates = buildList {
                 add(Spot(fillWidth - pad - textWidth, 0f, fillWidth, onFill))
                 add(Spot(pad, 0f, fillWidth, onFill))
                 add(Spot(fillWidth + pad, fillWidth, widthPx.toFloat(), onTrack))
                 if (tickX != null) add(Spot(tickX + clearance + pad / 2, fillWidth, widthPx.toFloat(), onTrack))
             }
-            val spot = candidates.firstOrNull { c ->
+            return candidates.firstOrNull { c ->
                 val right = c.left + textWidth
-                val fits = c.left >= c.minX + pad / 2 && right <= c.maxX - pad / 2
-                fits && clearOfTick(c.left, right) && right < resetLeft - pad
+                c.left >= c.minX + pad / 2 && right <= c.maxX - pad / 2 &&
+                    clearOfTick(c.left, right) && right < limitRight - pad
             }
-            if (spot != null) {
-                textPaint.color = spot.color
-                canvas.drawText(label, spot.left, baseline, textPaint)
-            }
+        }
+        var drawReset = resetSpot != null
+        var spot = if (showPercentText) percentSpot(resetSpot ?: Float.MAX_VALUE) else null
+        if (showPercentText && spot == null && drawReset) {
+            // Not enough room for both on a tiny bar: the percentage matters more.
+            drawReset = false
+            spot = percentSpot(Float.MAX_VALUE)
+        }
+        if (drawReset && resetLabel != null && resetSpot != null && resetWidth != null) {
+            resetPaint.color = if (resetSpot + resetWidth <= fillWidth) onFill else onTrack
+            canvas.drawText(resetLabel, resetSpot, baseline, resetPaint)
+        }
+        if (spot != null) {
+            textPaint.color = spot.color
+            canvas.drawText(label, spot.left, baseline, textPaint)
         }
 
         // Pace line
