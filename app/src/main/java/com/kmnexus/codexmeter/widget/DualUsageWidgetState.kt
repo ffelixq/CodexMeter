@@ -121,6 +121,16 @@ fun DualUsageBar.paceAt(now: Instant): PaceReading {
 /** Below 3% of the window elapsed, a burn rate swings wildly, so it isn't shown. */
 private const val MIN_ELAPSED_FOR_BURN_RATE = 0.03
 
+/** Short form for narrow bars: "45m", "2h", "3d". */
+fun formatResetDurationShort(seconds: Long): String {
+    val totalMinutes = (seconds + 59) / 60
+    return when {
+        totalMinutes >= 60 * 24 -> "${totalMinutes / (60 * 24)}d"
+        totalMinutes >= 60 -> "${totalMinutes / 60}h"
+        else -> "${totalMinutes}m"
+    }
+}
+
 /** "45m", "2h 14m", "3d 4h". */
 fun formatResetDuration(seconds: Long): String {
     val totalMinutes = (seconds + 59) / 60

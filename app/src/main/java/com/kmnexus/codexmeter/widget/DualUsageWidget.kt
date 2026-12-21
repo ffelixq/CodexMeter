@@ -567,6 +567,9 @@ private fun LimitBar(context: Context, limit: Limit, widthDp: Float, now: Instan
         remainingPercent = reading.remainingPercent,
         expectedRemainingPercent = reading.expectedRemainingPercent,
         tone = reading.tone,
+        resetLabel = reading.secondsUntilReset?.let {
+            if (widthDp >= FULL_RESET_LABEL_MIN_BAR) formatResetDuration(it) else formatResetDurationShort(it)
+        },
     )
     Image(
         provider = ImageProvider(bitmap),
@@ -610,9 +613,11 @@ private fun NumberCell(
                 maxLines = 1,
             )
         }
-        if (showCaption && reading != null) {
+        if (reading != null) {
+            val reset = reading.secondsUntilReset?.let { formatResetDuration(it) }
+            val pace = if (showCaption) reading.paceText(context) else null
             Text(
-                text = reading.paceText(context) ?: reading.resetText(context).orEmpty(),
+                text = listOfNotNull(pace, reset?.let { "↻ $it" }).joinToString(" · "),
                 style = TextStyle(color = DualMutedProvider, fontSize = 9.sp, textAlign = TextAlign.Center),
                 maxLines = 1,
             )
@@ -678,9 +683,12 @@ private fun PaceReading.paceText(context: Context): String? {
 private fun PaceReading.resetText(context: Context): String? =
     secondsUntilReset?.let { context.getString(R.string.dual_widget_reset_format, formatResetDuration(it)) }
 
-/** "1.8× pace · resets 2h 14m". */
+/** Bars already show the reset countdown, so the caption is just the pace ("1.8× pace"). */
 private fun PaceReading.fullCaption(context: Context): String =
-    listOfNotNull(paceText(context), resetText(context)).joinToString(" · ")
+    paceText(context) ?: resetText(context).orEmpty()
+
+/** Bars narrower than this show "2h" instead of "2h 14m". */
+private const val FULL_RESET_LABEL_MIN_BAR = 120f
 
 private const val ON_PACE_LOW = 0.9
 private const val ON_PACE_HIGH = 1.1

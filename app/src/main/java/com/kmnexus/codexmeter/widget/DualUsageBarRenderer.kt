@@ -37,6 +37,8 @@ internal object DualUsageBarRenderer {
         expectedRemainingPercent: Int?,
         tone: WidgetQuotaTone,
         showPercentText: Boolean = true,
+        /** Time until this window resets, e.g. "2h 14m"; drawn at the right end of the bar. */
+        resetLabel: String? = null,
     ): Bitmap {
         val metrics = context.resources.displayMetrics
         val density = metrics.density
@@ -64,20 +66,46 @@ internal object DualUsageBarRenderer {
             canvas.drawRoundRect(RectF(0f, barTop, max(fillWidth, radius * 2), barBottom), radius, radius, paint)
         }
 
-        // "62%": try spots in order and take the first that fits and stays clear of the pace line:
-        // end of the fill, start of the fill, just after the fill, just after the pace line.
-        if (showPercentText) {
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, metrics)
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, metrics)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val resetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TEXT_SP, metrics)
+            typeface = Typeface.DEFAULT
+        }
+        val baseline = (barTop + barBottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+        val pad = TEXT_PAD_DP * density
+        val tickX = expectedRemainingPercent?.let { widthPx * it.coerceIn(0, 100) / 100f }
+        val clearance = tickHalf + TICK_CLEARANCE_DP * density
+        val onFill = 0xFFFFFFFF.toInt()
+        val onTrack = if (night) 0xE6FFFFFF.toInt() else 0xCC151821.toInt()
+        fun clearOfTick(left: Float, right: Float) =
+            tickX == null || right < tickX - clearance || left > tickX + clearance
+
+        // Reset countdown: right end of the bar, or just left of the pace line if the line is there.
+        var resetLeft = Float.MAX_VALUE
+        if (resetLabel != null) {
+            val w = resetPaint.measureText(resetLabel)
+            val spots = buildList {
+                add(widthPx - pad - w)
+                if (tickX != null) add(tickX - clearance - pad / 2 - w)
             }
+            val left = spots.firstOrNull { l -> l >= pad && clearOfTick(l, l + w) }
+            if (left != null) {
+                resetLeft = left
+                // White on the coloured fill, dark/light on the empty track.
+                resetPaint.color = if (left + w <= fillWidth) onFill else if (left >= fillWidth) onTrack else onFill
+                if (left < fillWidth && left + w > fillWidth) resetPaint.color = onTrack
+                canvas.drawText(resetLabel, left, baseline, resetPaint)
+            }
+        }
+
+        // "62%": try spots in order and take the first that fits, stays clear of the pace line and
+        // the reset countdown: end of the fill, start of the fill, just after the fill, after the line.
+        if (showPercentText) {
             val label = "$remainingPercent%"
             val textWidth = textPaint.measureText(label)
-            val pad = TEXT_PAD_DP * density
-            val tickX = expectedRemainingPercent?.let { widthPx * it.coerceIn(0, 100) / 100f }
-            val clearance = tickHalf + TICK_CLEARANCE_DP * density
-            val onFill = 0xFFFFFFFF.toInt()
-            val onTrack = if (night) 0xE6FFFFFF.toInt() else 0xCC151821.toInt()
             data class Spot(val left: Float, val minX: Float, val maxX: Float, val color: Int)
             val candidates = buildList {
                 add(Spot(fillWidth - pad - textWidth, 0f, fillWidth, onFill))
@@ -88,11 +116,9 @@ internal object DualUsageBarRenderer {
             val spot = candidates.firstOrNull { c ->
                 val right = c.left + textWidth
                 val fits = c.left >= c.minX + pad / 2 && right <= c.maxX - pad / 2
-                val clearOfTick = tickX == null || right < tickX - clearance || c.left > tickX + clearance
-                fits && clearOfTick
+                fits && clearOfTick(c.left, right) && right < resetLeft - pad
             }
             if (spot != null) {
-                val baseline = (barTop + barBottom) / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
                 textPaint.color = spot.color
                 canvas.drawText(label, spot.left, baseline, textPaint)
             }
