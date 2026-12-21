@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds install next to the original CodexMeter, so give them a name you can tell apart
+     in the launcher and widget picker. -->
+<resources>
+    <string name="app_name">AI Usage Meter</string>
+    <string name="dual_widget_title">AI usage (bars)</string>
+</resources>
