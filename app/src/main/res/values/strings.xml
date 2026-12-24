@@ -409,7 +409,6 @@
     <string name="dual_widget_reset_format">resets in %1$s</string>
     <string name="dual_widget_pace_on">on pace</string>
     <string name="dual_widget_no_data">No data yet</string>
-    <string name="dual_widget_needs_login">Sign in again</string>
     <string name="dual_widget_updated_format">Updated %1$s</string>
     <string name="settings_refresh_interval_1h">Every hour</string>
     <string name="settings_refresh_interval_2h">Every 2 hours</string>
@@ -427,4 +426,19 @@
     <string name="dual_widget_style_numbers_desc">Big % left, split between Codex and Claude.</string>
     <string name="dual_widget_config_save">Save</string>
     <string name="dual_widget_config_cancel">Cancel</string>
+    <string name="dual_widget_error_header">Couldn’t refresh</string>
+    <string name="dual_widget_error_short_signin">Sign-in expired</string>
+    <string name="dual_widget_error_short_rate">Rate limited</string>
+    <string name="dual_widget_error_short_server">Server error</string>
+    <string name="dual_widget_error_short_offline">No connection</string>
+    <string name="dual_widget_error_short_unknown">Couldn’t refresh</string>
+    <string name="dual_widget_error_hint_signin">tap to sign in</string>
+    <string name="dual_widget_error_hint_retry">tap ↻ to retry</string>
+    <string name="dual_widget_error_hint_open">tap for details</string>
+    <string name="dual_widget_error_signin_long">%1$s couldn’t refresh because your sign-in expired. Tap here to sign in again.</string>
+    <string name="dual_widget_error_rate_long">%1$s is rate-limiting requests right now. Wait a few minutes, then tap ↻.</string>
+    <string name="dual_widget_error_server_long">%1$s’s servers returned an error (%2$s). Try ↻ again in a bit.</string>
+    <string name="dual_widget_error_offline_long">Couldn’t reach %1$s. Check your internet connection, then tap ↻.</string>
+    <string name="dual_widget_error_unknown_long">%1$s couldn’t refresh (%2$s). Tap to open the app for details.</string>
+    <string name="dual_widget_error_detail_unknown">unknown error</string>
 </resources>

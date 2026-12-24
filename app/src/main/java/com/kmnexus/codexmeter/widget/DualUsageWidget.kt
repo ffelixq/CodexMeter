@@ -38,6 +38,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -172,9 +173,10 @@ internal data class DualUsageLayout(
     val showNumberCaptions: Boolean = showCaptions,
 ) {
     companion object {
-        const val REFRESH_WIDTH = 28f
+        /** Tap area of the refresh button; the icon itself stays 15dp. */
+        const val REFRESH_WIDTH = 44f
         const val SECTION_GAP = 8f
-        private const val HEADER_HEIGHT = 18f
+        private const val HEADER_HEIGHT = 26f
         private const val CAPTION_HEIGHT = 12f
         private const val NUMBER_ROW_HEIGHT = 30f
         private val ROW_HEIGHT = DualUsageBarRenderer.totalHeightDp + 4f
@@ -296,7 +298,7 @@ private fun NotConnectedContent(context: Context, modifier: GlanceModifier, refr
             style = TextStyle(color = DualMutedProvider, fontSize = 11.sp),
             maxLines = 2,
         )
-        RefreshButton(context, refreshing)
+        RefreshButton(context, refreshing, fillHeight = true)
     }
 }
 
@@ -364,7 +366,7 @@ private fun CompactContent(
             }
         }
         Spacer(GlanceModifier.width(4.dp))
-        RefreshButton(context, refreshing)
+        RefreshButton(context, refreshing, fillHeight = true)
     }
 }
 
@@ -388,7 +390,7 @@ private fun compactCaption(
             context.getString(if (limit.isWeekly) R.string.dual_widget_week_short else R.string.dual_widget_5h)
         }
         val pace = when {
-            limit.row.status == DualUsageRowStatus.NeedsLogin -> context.getString(R.string.dual_widget_needs_login)
+            limit.row.isError -> limit.row.errorShort(context)
             limit.bar == null -> context.getString(R.string.dual_widget_no_data)
             else -> limit.bar.paceAt(now).paceText(context)
                 ?: limit.bar.paceAt(now).resetText(context)
@@ -441,15 +443,16 @@ private fun FullSection(
     refreshButton: Boolean?,
 ) {
     val row = section.row
-    val sectionModifier = if (row.status == DualUsageRowStatus.NotConnected) {
-        GlanceModifier.fillMaxWidth()
+    val sectionModifier = when {
+        row.status == DualUsageRowStatus.NotConnected -> GlanceModifier.fillMaxWidth()
             .clickable(actionStartActivity(launchIntent(context, CodexMeterLaunchDestination.AddAccount)))
-    } else {
-        GlanceModifier.fillMaxWidth()
+        row.isError -> GlanceModifier.fillMaxWidth()
+            .clickable(actionStartActivity(launchIntent(context, row.fixDestination())))
+        else -> GlanceModifier.fillMaxWidth()
     }
     Column(modifier = sectionModifier) {
         Row(
-            modifier = GlanceModifier.fillMaxWidth().height(18.dp),
+            modifier = GlanceModifier.fillMaxWidth().height(26.dp),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             ProviderIcon(section.provider, 13)
@@ -462,7 +465,7 @@ private fun FullSection(
             Spacer(GlanceModifier.defaultWeight())
             val note = when {
                 refreshButton == true -> context.getString(R.string.dual_widget_refreshing)
-                row.status == DualUsageRowStatus.NeedsLogin -> context.getString(R.string.dual_widget_needs_login)
+                row.isError -> context.getString(R.string.dual_widget_error_header)
                 layout.showUpdated -> row.updatedNote(context)
                 else -> ""
             }
@@ -473,12 +476,13 @@ private fun FullSection(
                     maxLines = 1,
                 )
             }
-            if (refreshButton != null) RefreshButton(context, refreshButton, sizeDp = 22)
+            if (refreshButton != null) RefreshButton(context, refreshButton, widthDp = 44, heightDp = 26)
         }
         when (row.status) {
             DualUsageRowStatus.NotConnected -> StatusLine(context.getString(R.string.dual_widget_not_connected_one))
             DualUsageRowStatus.NoData -> StatusLine(context.getString(R.string.dual_widget_no_data))
-            DualUsageRowStatus.NeedsLogin, DualUsageRowStatus.Ok -> {
+            DualUsageRowStatus.Error, DualUsageRowStatus.NeedsLogin -> ErrorMessage(context, section.provider, row)
+            DualUsageRowStatus.Ok -> {
                 val limits = listOf(
                     Limit(section.provider, isWeekly = false, bar = row.fiveHour, row = row),
                     Limit(section.provider, isWeekly = true, bar = row.weekly, row = row),
@@ -546,6 +550,21 @@ private fun LimitLead(context: Context, limit: Limit, labelByIcon: Boolean, widt
 
 @Composable
 private fun LimitBar(context: Context, limit: Limit, widthDp: Float, now: Instant) {
+    if (limit.row.isError) {
+        // No stale bar: say what's wrong, and tapping it goes to the fix.
+        Box(
+            modifier = GlanceModifier.width(widthDp.dp).height(DualUsageBarRenderer.totalHeightDp.dp)
+                .clickable(actionStartActivity(launchIntent(context, limit.row.fixDestination()))),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = "⚠ " + limit.row.errorShort(context) + " · " + context.getString(limit.row.fixHintRes()),
+                style = TextStyle(color = DualErrorProvider, fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+        }
+        return
+    }
     val bar = limit.bar
     if (bar == null) {
         Box(
@@ -589,6 +608,29 @@ private fun NumberCell(
     showCaption: Boolean,
     modifier: GlanceModifier,
 ) {
+    if (limit.row.isError) {
+        Column(
+            modifier = modifier.clickable(actionStartActivity(launchIntent(context, limit.row.fixDestination()))),
+            horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
+        ) {
+            Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                if (labelByIcon) {
+                    ProviderIcon(limit.provider, 12)
+                    Spacer(GlanceModifier.width(4.dp))
+                }
+                Text(
+                    text = "⚠",
+                    style = TextStyle(color = DualErrorProvider, fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                )
+            }
+            Text(
+                text = limit.row.errorShort(context),
+                style = TextStyle(color = DualErrorProvider, fontSize = 9.sp, textAlign = TextAlign.Center),
+                maxLines = 1,
+            )
+        }
+        return
+    }
     val reading = limit.bar?.paceAt(now)
     Column(modifier = modifier, horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
@@ -641,10 +683,25 @@ private fun ProviderIcon(provider: Provider, sizeDp: Int) {
     )
 }
 
+/**
+ * Refresh icon with a much bigger invisible tap area than the icon, so it's easy to hit.
+ * [fillHeight] lets the compact layout make the whole right-hand strip of the widget tappable.
+ */
 @Composable
-private fun RefreshButton(context: Context, refreshing: Boolean, sizeDp: Int = DualUsageLayout.REFRESH_WIDTH.toInt()) {
+private fun RefreshButton(
+    context: Context,
+    refreshing: Boolean,
+    widthDp: Int = DualUsageLayout.REFRESH_WIDTH.toInt(),
+    heightDp: Int = DualUsageLayout.REFRESH_WIDTH.toInt(),
+    fillHeight: Boolean = false,
+) {
+    val area = if (fillHeight) {
+        GlanceModifier.width(widthDp.dp).fillMaxHeight()
+    } else {
+        GlanceModifier.width(widthDp.dp).height(heightDp.dp)
+    }
     Box(
-        modifier = GlanceModifier.size(sizeDp.dp).clickable(actionRunCallback<DualUsageRefreshAction>()),
+        modifier = area.clickable(actionRunCallback<DualUsageRefreshAction>()),
         contentAlignment = Alignment.Center,
     ) {
         Image(
@@ -655,6 +712,57 @@ private fun RefreshButton(context: Context, refreshing: Boolean, sizeDp: Int = D
         )
     }
 }
+
+/** Full-size error: the reason in plain words and what to do about it. */
+@Composable
+private fun ErrorMessage(context: Context, provider: Provider, row: DualUsageRow) {
+    val name = context.getString(provider.nameRes)
+    val detail = row.errorDetail ?: context.getString(R.string.dual_widget_error_detail_unknown)
+    val text = when (row.errorReason ?: DualUsageErrorReason.SignInAgain) {
+        DualUsageErrorReason.SignInAgain -> context.getString(R.string.dual_widget_error_signin_long, name)
+        DualUsageErrorReason.RateLimited -> context.getString(R.string.dual_widget_error_rate_long, name)
+        DualUsageErrorReason.ServerError -> context.getString(R.string.dual_widget_error_server_long, name, detail)
+        DualUsageErrorReason.Offline -> context.getString(R.string.dual_widget_error_offline_long, name)
+        DualUsageErrorReason.Unknown -> context.getString(R.string.dual_widget_error_unknown_long, name, detail)
+    }
+    Text(
+        text = "⚠ $text",
+        modifier = GlanceModifier.padding(top = 3.dp),
+        style = TextStyle(color = DualErrorProvider, fontSize = 10.sp, fontWeight = FontWeight.Medium),
+        maxLines = 3,
+    )
+}
+
+private val DualUsageRow.isError: Boolean
+    get() = status == DualUsageRowStatus.Error || status == DualUsageRowStatus.NeedsLogin
+
+private fun DualUsageRow.effectiveReason(): DualUsageErrorReason =
+    errorReason ?: DualUsageErrorReason.SignInAgain
+
+/** Sign-in problems go to the add-account screen to sign in again; anything else opens the app. */
+private fun DualUsageRow.fixDestination(): CodexMeterLaunchDestination =
+    if (effectiveReason() == DualUsageErrorReason.SignInAgain) {
+        CodexMeterLaunchDestination.AddAccount
+    } else {
+        CodexMeterLaunchDestination.Home
+    }
+
+private fun DualUsageRow.fixHintRes(): Int = when (effectiveReason()) {
+    DualUsageErrorReason.SignInAgain -> R.string.dual_widget_error_hint_signin
+    DualUsageErrorReason.Offline, DualUsageErrorReason.RateLimited, DualUsageErrorReason.ServerError ->
+        R.string.dual_widget_error_hint_retry
+    DualUsageErrorReason.Unknown -> R.string.dual_widget_error_hint_open
+}
+
+private fun DualUsageRow.errorShort(context: Context): String = context.getString(
+    when (effectiveReason()) {
+        DualUsageErrorReason.SignInAgain -> R.string.dual_widget_error_short_signin
+        DualUsageErrorReason.RateLimited -> R.string.dual_widget_error_short_rate
+        DualUsageErrorReason.ServerError -> R.string.dual_widget_error_short_server
+        DualUsageErrorReason.Offline -> R.string.dual_widget_error_short_offline
+        DualUsageErrorReason.Unknown -> R.string.dual_widget_error_short_unknown
+    },
+)
 
 @Composable
 private fun StatusLine(text: String) {
@@ -721,3 +829,5 @@ private val DualMutedProvider: UnitColorProvider =
     ColorProvider(day = Color(0x99151821), night = Color(0xCCFFFFFF))
 private val DualDividerProvider: UnitColorProvider =
     ColorProvider(day = Color(0x336A86B0), night = Color(0x55B9D8FF))
+private val DualErrorProvider: UnitColorProvider =
+    ColorProvider(day = Color(0xFFC81E1E), night = Color(0xFFFF8A8A))

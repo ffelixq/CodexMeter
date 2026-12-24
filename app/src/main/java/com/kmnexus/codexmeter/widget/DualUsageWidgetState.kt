@@ -16,8 +16,17 @@ data class DualUsageBar(
     val windowSeconds: Long,
 )
 
+/**
+ * [Error] means the latest refresh failed (or the account needs signing in again). The widget then
+ * shows the reason instead of the last snapshot, so old numbers are never passed off as current.
+ * [NeedsLogin] is kept only so state saved by older builds still decodes.
+ */
 @Serializable
-enum class DualUsageRowStatus { NotConnected, NeedsLogin, NoData, Ok }
+enum class DualUsageRowStatus { NotConnected, NeedsLogin, NoData, Ok, Error }
+
+/** Why a refresh failed, which decides the message and what tapping the row does. */
+@Serializable
+enum class DualUsageErrorReason { SignInAgain, RateLimited, ServerError, Offline, Unknown }
 
 @Serializable
 data class DualUsageRow(
@@ -25,6 +34,9 @@ data class DualUsageRow(
     val fiveHour: DualUsageBar? = null,
     val weekly: DualUsageBar? = null,
     val fetchedAtEpochSeconds: Long? = null,
+    val errorReason: DualUsageErrorReason? = null,
+    /** Short technical detail for the message, e.g. "HTTP 503" or an error code. */
+    val errorDetail: String? = null,
 )
 
 @Serializable

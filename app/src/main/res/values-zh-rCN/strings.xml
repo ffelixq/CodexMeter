@@ -409,7 +409,6 @@
     <string name="dual_widget_reset_format">%1$s 后重置</string>
     <string name="dual_widget_pace_on">节奏正常</string>
     <string name="dual_widget_no_data">暂无数据</string>
-    <string name="dual_widget_needs_login">需要重新登录</string>
     <string name="dual_widget_updated_format">更新于 %1$s</string>
     <string name="settings_refresh_interval_1h">每小时</string>
     <string name="settings_refresh_interval_2h">每 2 小时</string>
@@ -427,4 +426,19 @@
     <string name="dual_widget_style_numbers_desc">大号剩余百分比，Codex 与 Claude 各占一半。</string>
     <string name="dual_widget_config_save">保存</string>
     <string name="dual_widget_config_cancel">取消</string>
+    <string name="dual_widget_error_header">刷新失败</string>
+    <string name="dual_widget_error_short_signin">登录已过期</string>
+    <string name="dual_widget_error_short_rate">请求受限</string>
+    <string name="dual_widget_error_short_server">服务器错误</string>
+    <string name="dual_widget_error_short_offline">无网络连接</string>
+    <string name="dual_widget_error_short_unknown">刷新失败</string>
+    <string name="dual_widget_error_hint_signin">点按重新登录</string>
+    <string name="dual_widget_error_hint_retry">点按 ↻ 重试</string>
+    <string name="dual_widget_error_hint_open">点按查看详情</string>
+    <string name="dual_widget_error_signin_long">%1$s 登录已过期，无法刷新。点按此处重新登录。</string>
+    <string name="dual_widget_error_rate_long">%1$s 当前限制了请求频率。请等几分钟再点按 ↻。</string>
+    <string name="dual_widget_error_server_long">%1$s 服务器返回错误（%2$s）。请稍后再点按 ↻。</string>
+    <string name="dual_widget_error_offline_long">无法连接 %1$s。请检查网络后点按 ↻。</string>
+    <string name="dual_widget_error_unknown_long">%1$s 刷新失败（%2$s）。点按打开应用查看详情。</string>
+    <string name="dual_widget_error_detail_unknown">未知错误</string>
 </resources>

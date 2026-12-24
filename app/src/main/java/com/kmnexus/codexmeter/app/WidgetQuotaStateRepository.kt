@@ -18,7 +18,10 @@ import com.kmnexus.codexmeter.domain.quota.QuotaWindow
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferenceReader
 import com.kmnexus.codexmeter.domain.settings.NotificationPreferences
 import com.kmnexus.codexmeter.providers.ProviderRegistry
+import com.kmnexus.codexmeter.domain.refresh.RefreshAttempt
+import com.kmnexus.codexmeter.domain.refresh.RefreshAttemptStatus
 import com.kmnexus.codexmeter.widget.DualUsageBar
+import com.kmnexus.codexmeter.widget.DualUsageErrorReason
 import com.kmnexus.codexmeter.widget.DualUsageRow
 import com.kmnexus.codexmeter.widget.DualUsageRowStatus
 import com.kmnexus.codexmeter.widget.DualUsageWidgetState
@@ -111,14 +114,32 @@ internal class WidgetQuotaStateRepository(
             providerId = account.providerId.value,
             localAccountId = account.localAccountId.value,
         )?.toDomain()
+        val latestAttempt = refreshAttemptDao.getLatestForAccount(
+            providerId = account.providerId.value,
+            localAccountId = account.localAccountId.value,
+        )?.toDomain()
+        // Never show an old snapshot as if it were current: if the newest refresh failed, or the
+        // account needs signing in again, show why instead of the last numbers.
+        val failedAttempt = latestAttempt?.takeIf { it.status == RefreshAttemptStatus.Failed }
+        val failedSinceLastSuccess = failedAttempt != null &&
+            (snapshot == null || !failedAttempt.startedAt.isBefore(snapshot.fetchedAt))
+        if (account.status == AccountStatus.NeedsReauth || failedSinceLastSuccess) {
+            val reason = if (account.status == AccountStatus.NeedsReauth) {
+                DualUsageErrorReason.SignInAgain
+            } else {
+                failedAttempt?.dualUsageErrorReason() ?: DualUsageErrorReason.Unknown
+            }
+            return DualUsageRow(
+                status = DualUsageRowStatus.Error,
+                fetchedAtEpochSeconds = (latestAttempt?.finishedAt ?: latestAttempt?.startedAt)?.epochSecond,
+                errorReason = reason,
+                errorDetail = latestAttempt?.dualUsageErrorDetail(),
+            )
+        }
         val windows = snapshot?.windows.orEmpty()
         val fiveHour = windows.firstOrNull { it.windowId.value == fiveHourWindowId }?.toDualUsageBar(FIVE_HOUR_SECONDS)
         val weekly = windows.firstOrNull { it.windowId.value == weeklyWindowId }?.toDualUsageBar(WEEK_SECONDS)
-        val status = when {
-            account.status == AccountStatus.NeedsReauth -> DualUsageRowStatus.NeedsLogin
-            fiveHour == null && weekly == null -> DualUsageRowStatus.NoData
-            else -> DualUsageRowStatus.Ok
-        }
+        val status = if (fiveHour == null && weekly == null) DualUsageRowStatus.NoData else DualUsageRowStatus.Ok
         return DualUsageRow(
             status = status,
             fiveHour = fiveHour,
@@ -126,6 +147,22 @@ internal class WidgetQuotaStateRepository(
             fetchedAtEpochSeconds = snapshot?.fetchedAt?.epochSecond,
         )
     }
+
+    private fun RefreshAttempt.dualUsageErrorReason(): DualUsageErrorReason {
+        val code = errorCode?.lowercase().orEmpty()
+        return when {
+            userActionRequired == true || httpStatus == 401 || httpStatus == 403 ||
+                code in DUAL_AUTH_ERROR_CODES || "auth" in code || "token" in code -> DualUsageErrorReason.SignInAgain
+            httpStatus == 429 || "rate" in code -> DualUsageErrorReason.RateLimited
+            httpStatus != null && httpStatus in 500..599 -> DualUsageErrorReason.ServerError
+            httpStatus == null && (code.isEmpty() || "network" in code || "timeout" in code ||
+                "offline" in code || "dns" in code || "connect" in code) -> DualUsageErrorReason.Offline
+            else -> DualUsageErrorReason.Unknown
+        }
+    }
+
+    private fun RefreshAttempt.dualUsageErrorDetail(): String? =
+        httpStatus?.let { "HTTP $it" } ?: errorCode?.takeIf { it.isNotBlank() }
 
     private fun QuotaWindow.toDualUsageBar(defaultWindowSeconds: Long): DualUsageBar? {
         val used = usedPercent ?: return null
@@ -154,6 +191,16 @@ private object DefaultWidgetExchangeRateReader : ExchangeRateReader {
 
 private val DEFAULT_WIDGET_PRIMARY_WINDOW_ID = QuotaWindowId("five_hour")
 
+private val DUAL_AUTH_ERROR_CODES = setOf(
+    "auth_required",
+    "reauth_required",
+    "invalid_grant",
+    "refresh_token_expired",
+    "refresh_token_invalid",
+    "refresh_token_invalidated",
+    "refresh_token_reused",
+    "refresh_token_revoked",
+)
 private const val CODEX_FIVE_HOUR_ID = "five_hour"
 private const val CODEX_WEEKLY_ID = "weekly"
 private const val CLAUDE_FIVE_HOUR_ID = "claude_5h_window"

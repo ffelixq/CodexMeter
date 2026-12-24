@@ -48,6 +48,25 @@ class DualUsageWidgetPreviewTest {
     )
 
     private val both = DualUsageWidgetState(codex = codexFast, claude = claudeEven)
+
+    // Claude's latest refresh failed: no stale bars, show the reason.
+    private val claudeSignInExpired = DualUsageWidgetState(
+        codex = codexFast,
+        claude = DualUsageRow(
+            status = DualUsageRowStatus.Error,
+            fetchedAtEpochSeconds = now.epochSecond - 60,
+            errorReason = DualUsageErrorReason.SignInAgain,
+            errorDetail = "HTTP 401",
+        ),
+    )
+    private val claudeServerError = DualUsageWidgetState(
+        codex = codexFast,
+        claude = DualUsageRow(
+            status = DualUsageRowStatus.Error,
+            errorReason = DualUsageErrorReason.ServerError,
+            errorDetail = "HTTP 503",
+        ),
+    )
     private val codexOnly = DualUsageWidgetState(codex = codexFast)
 
     private fun render(name: String, w: Int, h: Int, state: DualUsageWidgetState, style: DualUsageStyle = DualUsageStyle.Bars, refreshing: Boolean = false) {
@@ -87,6 +106,9 @@ class DualUsageWidgetPreviewTest {
     @Test fun numbers_4x1_codexOnly() = render("13_numbers_4x1_codex_only", 330, 80, codexOnly, DualUsageStyle.Numbers)
     @Test fun bars_3x1_both() = render("14_bars_3x1_both", 240, 75, both)
     @Test fun bars_4x1_both() = render("01_bars_4x1_both", 330, 80, both)
+    @Test fun error_4x1_signin() = render("15_error_4x1_claude_signin", 330, 80, claudeSignInExpired)
+    @Test fun error_4x2_signin() = render("16_error_4x2_claude_signin", 330, 180, claudeSignInExpired)
+    @Test fun error_4x2_server_numbers() = render("17_error_4x2_server_numbers", 330, 180, claudeServerError, DualUsageStyle.Numbers)
     @Test fun bars_4x1_notConnected() = render("10_bars_4x1_not_connected", 330, 80, DualUsageWidgetState())
 
     @Config(qualifiers = "w720dp-h1200dp-night-xhdpi")
