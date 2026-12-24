@@ -171,6 +171,8 @@ internal data class DualUsageLayout(
     val showUpdated: Boolean,
     /** Numbers style is shorter than two bar rows, so its captions fit sooner. */
     val showNumberCaptions: Boolean = showCaptions,
+    /** Width of the refresh tap area; narrower only on the tiniest widgets. */
+    val refreshWidth: Float = REFRESH_WIDTH,
 ) {
     companion object {
         /** Tap area of the refresh button; the icon itself stays 15dp. */
@@ -215,20 +217,24 @@ internal data class DualUsageLayout(
             } else {
                 // Two providers: icon in front of each 5h bar. One provider: "5h" / "7d" labels.
                 val lead = if (sections == 2) 20f else 30f
+                val refresh = if (contentW < NARROW_CONTENT_WIDTH) NARROW_REFRESH_WIDTH else REFRESH_WIDTH
                 DualUsageLayout(
                     mode = DualUsageMode.Compact,
                     sideBySide = false,
                     paddingH = paddingH,
                     paddingV = paddingV,
                     leadWidth = lead,
-                    barWidth = (contentW - lead - REFRESH_WIDTH - 4f).coerceAtLeast(MIN_BAR),
+                    barWidth = (contentW - lead - refresh - 4f).coerceAtLeast(MIN_BAR),
                     showCaptions = contentH >= 2 * ROW_HEIGHT + CAPTION_HEIGHT,
                     showUpdated = false,
+                    refreshWidth = refresh,
                 )
             }
         }
 
         private const val MIN_BAR = 24f
+        private const val NARROW_CONTENT_WIDTH = 140f
+        private const val NARROW_REFRESH_WIDTH = 32f
     }
 }
 
@@ -366,7 +372,7 @@ private fun CompactContent(
             }
         }
         Spacer(GlanceModifier.width(4.dp))
-        RefreshButton(context, refreshing, fillHeight = true)
+        RefreshButton(context, refreshing, widthDp = layout.refreshWidth.toInt(), fillHeight = true)
     }
 }
 

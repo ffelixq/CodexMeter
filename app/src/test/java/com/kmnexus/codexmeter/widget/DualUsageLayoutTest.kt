@@ -55,7 +55,7 @@ class DualUsageLayoutTest {
         for (w in 110..900 step 10) for (h in 50..600 step 10) for (n in 1..2) {
             val l = layout(w, h, n)
             val used = when (l.mode) {
-                DualUsageMode.Compact -> l.leadWidth + l.barWidth + DualUsageLayout.REFRESH_WIDTH + 4f
+                DualUsageMode.Compact -> l.leadWidth + l.barWidth + l.refreshWidth + 4f
                 DualUsageMode.Full -> (l.leadWidth + l.barWidth) * (if (l.sideBySide) 2 else 1) +
                     (if (l.sideBySide) DualUsageLayout.SECTION_GAP else 0f)
             } + l.paddingH * 2
