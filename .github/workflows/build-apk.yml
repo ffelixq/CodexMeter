@@ -31,6 +31,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Sign every build with the same debug key, so a new APK installs over the old one
+      # (keeping your sign-ins). The key lives in the DEBUG_KEYSTORE_B64 repository secret,
+      # never in the code. Without the secret, builds fall back to a random key per run.
+      - name: Use stable debug signing key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using stable debug key from secret"
+          else
+            echo "::warning::DEBUG_KEYSTORE_B64 secret not set; this APK is signed with a one-off key"
+          fi
+
       - name: Unit tests for the dual widget
         run: ./gradlew :app:testDebugUnitTest --tests 'com.kmnexus.codexmeter.widget.DualUsagePaceTest' --tests 'com.kmnexus.codexmeter.widget.DualUsageLayoutTest'
 
