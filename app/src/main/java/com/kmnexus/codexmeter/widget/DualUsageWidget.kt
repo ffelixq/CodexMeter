@@ -699,8 +699,9 @@ private fun DualUsageRow.updatedNote(context: Context): String =
     }.orEmpty()
 
 private fun Instant.formatClock(context: Context): String {
+    // Always 12-hour ("3:55 PM"), even when the phone is set to 24-hour time.
     val locale = context.resources.configuration.locales[0]
-    val pattern = DateFormat.getBestDateTimePattern(locale, "jm")
+    val pattern = DateFormat.getBestDateTimePattern(locale, "hm")
     return DateTimeFormatter.ofPattern(pattern, locale).withZone(ZoneId.systemDefault()).format(this)
 }
 
