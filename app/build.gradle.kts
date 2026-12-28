@@ -67,6 +67,16 @@ android {
     }
 
     signingConfigs {
+        // CI debug builds: sign with the fixed key from the DEBUG_KEYSTORE_B64 secret (written to
+        // CI_DEBUG_KEYSTORE by the workflow) so each new APK installs over the last one.
+        System.getenv("CI_DEBUG_KEYSTORE")?.takeIf { file(it).exists() }?.let { path ->
+            create("ciDebug") {
+                storeFile = file(path)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         create("release") {
             // CI: all four env vars are injected by GitHub Actions.
             // Local: falls back to ~/.android/ properties file — behaviour unchanged.
@@ -100,6 +110,7 @@ android {
             // CI builds show their build number (e.g. "0.3.2-debug · dual build 28") in Settings → About,
             // so it's easy to tell which APK is installed.
             versionNameSuffix = "-debug" + (System.getenv("GITHUB_RUN_NUMBER")?.let { " · dual build $it" } ?: "")
+            signingConfigs.findByName("ciDebug")?.let { signingConfig = it }
             isDebuggable = true
         }
         release {

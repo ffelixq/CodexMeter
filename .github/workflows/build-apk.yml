@@ -39,9 +39,9 @@ jobs:
           DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
           if [ -n "$DEBUG_KEYSTORE_B64" ]; then
-            mkdir -p ~/.android
-            echo "$DEBUG_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
-            echo "Using stable debug key from secret"
+            echo "$DEBUG_KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            echo "CI_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+            keytool -list -keystore "$RUNNER_TEMP/debug.keystore" -storepass android | grep -i "SHA-256" || true
           else
             echo "::warning::DEBUG_KEYSTORE_B64 secret not set; this APK is signed with a one-off key"
           fi
@@ -51,6 +51,11 @@ jobs:
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
+
+      - name: Record APK signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/*.apk | grep -i "SHA-256" | tee "$RUNNER_TEMP/apk-signer.txt"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -77,6 +82,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           echo "Previews from ${GITHUB_SHA}" > README.md
+          cat "$RUNNER_TEMP/apk-signer.txt" >> README.md 2>/dev/null || true
           git add -A && git commit -qm "Widget previews for ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" widget-previews
 
