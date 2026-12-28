@@ -97,7 +97,9 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            // CI builds show their build number (e.g. "0.3.2-debug · dual build 28") in Settings → About,
+            // so it's easy to tell which APK is installed.
+            versionNameSuffix = "-debug" + (System.getenv("GITHUB_RUN_NUMBER")?.let { " · dual build $it" } ?: "")
             isDebuggable = true
         }
         release {
